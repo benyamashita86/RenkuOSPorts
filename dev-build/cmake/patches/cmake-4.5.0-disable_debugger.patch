@@ -1,0 +1,16 @@
+diff --git a/Source/kwsys/testProcess.c b/Source/kwsys/testProcess.c
+index 1ab746b7..ac6e8038 100644
+--- a/Source/kwsys/testProcess.c
++++ b/Source/kwsys/testProcess.c
+@@ -30,6 +30,11 @@
+ 
+ /* Platform-specific sleep functions. */
+ 
++#if defined(__HAIKU__)
++/* for disable_debugger() */
++#  include <OS.h>
++#endif
++
+ #if defined(__BEOS__) && !defined(__ZETA__)
+ /* BeOS 5 doesn't have usleep(), but it has snooze(), which is identical. */
+ #  include <be/kernel/OS.h>
