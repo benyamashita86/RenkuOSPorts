@@ -11,13 +11,19 @@ SOURCE_URI="https://ftpmirror.gnu.org/gcc/gcc-$gccVersion/gcc-$gccVersion.tar.xz
 	https://ftp.gnu.org/gnu/gcc/gcc-$gccVersion/gcc-$gccVersion.tar.xz"
 CHECKSUM_SHA256="fa59c1beef8995f27c4d71c1df227587189315d3e6faff1bb4306e61b0c530eb"
 SOURCE_DIR="gcc-$gccVersion"
-PATCHES="gcc-$portVersion.patchset"
+PATCHES="gcc-$portVersion.patchset
+	gcc-$gccVersion-ppc64le.patch"
 
 # RenkuOS: arm64 stays on gcc 13 until the arm64 unwinder in this patchset is
 # ported (libgcc fails on aarch64-unwind.h, arch_fs). An untested (?) version
 # is not active without ALLOW_UNTESTED.
 ARCHITECTURES="all !x86_gcc2 ?arm64"
 SECONDARY_ARCHITECTURES="x86"
+
+targetHasLibsanitizer=true
+if [ $effectiveTargetArchitecture = "ppc64le" ]; then
+	targetHasLibsanitizer=false
+fi
 
 libasanSoVersion="8"
 libasanLibVersion="8.0.0"
@@ -129,7 +135,6 @@ distribution. This package contains the shared libraries for the runtime \
 loader, so it is required for executing most c/c++ programs."
 PROVIDES_syslibs="
 	gcc${secondaryArchSuffix}_syslibs = $portVersion compat >= 7
-	lib:libasan$secondaryArchSuffix = $libasanLibVersion compat >= $libasanSoVersion
 	lib:libatomic$secondaryArchSuffix = $libatomicLibVersion compat >= $libatomicSoVersion
 	lib:libgcc_s$secondaryArchSuffix = $libgccLibVersion compat >= $libgccSoVersion
 	lib:libgfortran$secondaryArchSuffix = $libgfortranLibVersion compat >= $libgfortranSoVersion
@@ -137,8 +142,13 @@ PROVIDES_syslibs="
 	lib:libssp$secondaryArchSuffix = $libsspLibVersion compat >= $libsspSoVersion
 	lib:libstdc++$secondaryArchSuffix = $libstdcxxLibVersion compat >= $libstdcxxSoVersion
 	lib:libsupc++$secondaryArchSuffix = $portVersion compat >= 7
-	lib:libubsan$secondaryArchSuffix = $libubsanLibVersion compat >= $libubsanSoVersion
 	"
+if $targetHasLibsanitizer; then
+	PROVIDES_syslibs+="
+		lib:libasan$secondaryArchSuffix = $libasanLibVersion compat >= $libasanSoVersion
+		lib:libubsan$secondaryArchSuffix = $libubsanLibVersion compat >= $libubsanSoVersion
+	"
+fi
 if $targetHasLibquadmath; then
 	PROVIDES_syslibs+="
 		lib:libquadmath$secondaryArchSuffix = $libquadmathLibVersion compat >= $libquadmathSoVersion
@@ -155,7 +165,6 @@ contains the set of gcc's C/C++-runtime libraries and headers that is \
 required by Haiku's build system when building Haiku."
 PROVIDES_syslibs_devel="
 	gcc${secondaryArchSuffix}_syslibs_devel = $portVersion compat >= 7
-	devel:libasan$secondaryArchSuffix = $libasanLibVersion compat >= $libasanSoVersion
 	devel:libatomic$secondaryArchSuffix = $libatomicLibVersion compat >= $libatomicSoVersion
 	devel:libgcc$secondaryArchSuffix = $libgccLibVersion compat >= $libgccSoVersion
 	devel:libgcc_boot$secondaryArchSuffix = $libgccLibVersion compat >= $libgccSoVersion
@@ -173,8 +182,13 @@ PROVIDES_syslibs_devel="
 	devel:libsupc++$secondaryArchSuffix = $portVersion compat >= 7
 	devel:libsupc++_boot$secondaryArchSuffix = $portVersion compat >= 7
 	devel:libsupc++_kernel$secondaryArchSuffix = $portVersion compat >= 7
-	devel:libubsan$secondaryArchSuffix = $libubsanLibVersion compat >= $libubsanSoVersion
 	"
+if $targetHasLibsanitizer; then
+	PROVIDES_syslibs_devel+="
+		devel:libasan$secondaryArchSuffix = $libasanLibVersion compat >= $libasanSoVersion
+		devel:libubsan$secondaryArchSuffix = $libubsanLibVersion compat >= $libubsanSoVersion
+	"
+fi
 if $targetHasLibquadmath; then
 	PROVIDES_syslibs_devel+="
 		devel:libquadmath$secondaryArchSuffix = $libquadmathLibVersion compat >= $libquadmathSoVersion
@@ -233,15 +247,19 @@ debugList=(
 	"$(getPackagePrefix fortran)/$relativeInstallDir"/bin/gfortran
 	"$(getPackagePrefix fortran)/$relativeInstallDir/$gccLibDir"/f951
 	"$(getPackagePrefix jit)/$relativeLibDir"/libgccjit.so.$libgccjitLibVersion
-	"$(getPackagePrefix syslibs)/$relativeLibDir"/libasan.so.$libasanLibVersion
 	"$(getPackagePrefix syslibs)/$relativeLibDir"/libatomic.so.$libatomicLibVersion
 	"$(getPackagePrefix syslibs)/$relativeLibDir"/libgcc_s.so.$libgccSoVersion
 	"$(getPackagePrefix syslibs)/$relativeLibDir"/libgfortran.so.$libgfortranLibVersion
 	"$(getPackagePrefix syslibs)/$relativeLibDir"/libgomp.so.$libgompLibVersion
 	"$(getPackagePrefix syslibs)/$relativeLibDir"/libssp.so.$libsspLibVersion
 	"$(getPackagePrefix syslibs)/$relativeLibDir"/libstdc++.so.$libstdcxxLibVersion
-	"$(getPackagePrefix syslibs)/$relativeLibDir"/libubsan.so.$libubsanLibVersion
 	)
+if $targetHasLibsanitizer; then
+	debugList+=(
+		"$(getPackagePrefix syslibs)/$relativeLibDir"/libasan.so.$libasanLibVersion
+		"$(getPackagePrefix syslibs)/$relativeLibDir"/libubsan.so.$libubsanLibVersion
+		)
+fi
 if $targetHasLibquadmath; then
 	debugList+=(
 		"$(getPackagePrefix syslibs)/$relativeLibDir"/libquadmath.so.$libquadmathLibVersion
@@ -262,7 +280,26 @@ BUILD()
 		additionalConfigureFlags="\
 			--with-hybrid-secondary=${effectiveTargetArchitecture}"
 	fi
+	if $targetHasLibsanitizer; then
+		additionalConfigureFlags+=" --enable-libsanitizer"
+	fi
 	local kernelCcFlags="-D_KERNEL_MODE"
+	local bootCcFlags
+	local freestandingLibgccArgs
+	if [ $effectiveTargetArchitecture == ppc64le ]; then
+		# neither the kernel nor the boot loader may use the vector
+		# registers, which leaves no room for the float128 functions
+		kernelCcFlags="$kernelCcFlags -mno-altivec -mno-vsx -mlong-double-64"
+		bootCcFlags="-mno-altivec -mno-vsx -mlong-double-64"
+		freestandingLibgccArgs="fp128_softfp_funcs= fp128_ppc_funcs="
+
+		# there is no soft float variant of the libraries
+		additionalConfigureFlags+=" --disable-multilib"
+
+		# The POWER9 is the least the port runs on, and what it takes for
+		# the 128 bit long double not to end up as calls into libgcc.
+		additionalConfigureFlags+=" --with-cpu=power9"
+	fi
 	if [ $effectiveTargetArchitecture == x86_64 ]; then
 		# disable multilib support, as x86_64 by default tries to build the
 		# 32-bit libraries, too, which fails as no 32-bit libroot is available
@@ -284,7 +321,7 @@ BUILD()
 		--enable-__cxa-atexit --with-system-zlib --enable-checking=release \
 		--with-bug-url=http://dev.haiku-os.org/ \
 		--with-default-libstdcxx-abi=gcc4-compatible \
-		--enable-libssp --enable-libsanitizer --enable-host-shared \
+		--enable-libssp --enable-host-shared \
 		$additionalConfigureFlags
 
 	make $jobArgs
@@ -299,7 +336,8 @@ BUILD()
 	mv libgcc.a libgcc_eh.a libgcc_s* libgcov* saved/
 	make clean
 	ln -sfn "$sourceDir/libgcc/gthr-single.h" gthr-default.h
-	make $jobArgs CFLAGS="-ffreestanding -O2 $kernelCcFlags" CXXFLAGS="-ffreestanding -O2 $kernelCcFlags"
+	make $jobArgs CFLAGS="-ffreestanding -O2 $kernelCcFlags" CXXFLAGS="-ffreestanding -O2 $kernelCcFlags" \
+		$freestandingLibgccArgs
 	mv libgcc.a libgcc-kernel.a
 	mv libgcc_eh.a libgcc_eh-kernel.a
 	ln -sfn "$sourceDir/libgcc/gthr-posix.h" gthr-default.h
@@ -331,7 +369,6 @@ BUILD()
 	mv saved/c++config.h "../include/$effectiveTargetMachineTriple/bits/"
 	rmdir saved
 
-	local bootCcFlags
 	if [ $effectiveTargetArchitecture == arm ]; then
 		# EFI arm (32-bit) requires software fp
 		bootCcFlags+="-mfloat-abi=soft -nostartfiles -fshort-wchar";
@@ -345,7 +382,8 @@ BUILD()
 	mv libgcc.a libgcc_eh.a libgcc_s* libgcov* libgcc-kernel.a libgcc_eh-kernel.a saved/
 	make clean
 	ln -sfn "$sourceDir/libgcc/gthr-single.h" gthr-default.h
-	make $jobArgs CFLAGS="-ffreestanding -O2 $bootCcFlags" CXXFLAGS="-ffreestanding -O2 $bootCcFlags"
+	make $jobArgs CFLAGS="-ffreestanding -O2 $bootCcFlags" CXXFLAGS="-ffreestanding -O2 $bootCcFlags" \
+		$freestandingLibgccArgs
 	mv libgcc.a libgcc-boot.a
 	mv libgcc_eh.a libgcc_eh-boot.a
 	ln -sfn "$sourceDir/libgcc/gthr-posix.h" gthr-default.h
@@ -409,15 +447,17 @@ INSTALL()
 	cd $installDir
 
 	# libasan
-	mv $gccLibDir/libasan.so \
-		$gccLibDir/libasan.so.$libasanSoVersion \
-		$gccLibDir/libasan.so.$libasanLibVersion \
-		$libDir/
-	ln -s $libDir/libasan.so \
-		$libDir/libasan.so.$libasanSoVersion \
-		$libDir/libasan.so.$libasanLibVersion \
-		$gccLibDir
-	rm $gccLibDir/libasan.a
+	if $targetHasLibsanitizer; then
+		mv $gccLibDir/libasan.so \
+			$gccLibDir/libasan.so.$libasanSoVersion \
+			$gccLibDir/libasan.so.$libasanLibVersion \
+			$libDir/
+		ln -s $libDir/libasan.so \
+			$libDir/libasan.so.$libasanSoVersion \
+			$libDir/libasan.so.$libasanLibVersion \
+			$gccLibDir
+		rm $gccLibDir/libasan.a
+	fi
 
 	# libatomic
 	mv $gccLibDir/libatomic.so \
@@ -505,15 +545,17 @@ INSTALL()
 	mv $gccLibDir/libsupc++*.a $developLibDir/
 
 	# libubsan
-	mv $gccLibDir/libubsan.so \
-		$gccLibDir/libubsan.so.$libubsanSoVersion \
-		$gccLibDir/libubsan.so.$libubsanLibVersion \
-		$libDir/
-	ln -s $libDir/libubsan.so \
-		$libDir/libubsan.so.$libubsanSoVersion \
-		$libDir/libubsan.so.$libubsanLibVersion \
-		$gccLibDir
-	rm $gccLibDir/libubsan.a
+	if $targetHasLibsanitizer; then
+		mv $gccLibDir/libubsan.so \
+			$gccLibDir/libubsan.so.$libubsanSoVersion \
+			$gccLibDir/libubsan.so.$libubsanLibVersion \
+			$libDir/
+		ln -s $libDir/libubsan.so \
+			$libDir/libubsan.so.$libubsanSoVersion \
+			$libDir/libubsan.so.$libubsanLibVersion \
+			$gccLibDir
+		rm $gccLibDir/libubsan.a
+	fi
 
 	# libgcc
 	cp $objectsDir/$effectiveTargetMachineTriple/libgcc/libgcc-kernel.a \
@@ -591,8 +633,11 @@ INSTALL()
 
 	# symlink all libraries from libDir -> developLibDir
 	mkdir -p $developLibDir
-	for l in libasan libatomic libgccjit libgcc_s libgomp libssp libubsan libstdc++ \
-			libsupc++; do
+	local libraries="libatomic libgccjit libgcc_s libgomp libssp libstdc++ libsupc++"
+	if $targetHasLibsanitizer; then
+		libraries="$libraries libasan libubsan"
+	fi
+	for l in $libraries; do
 		for f in $libDir/$l*; do
 			symlinkRelative -sfn $f $developLibDir/
 		done
@@ -637,9 +682,6 @@ INSTALL()
 		$relativeIncludeDir/libgccjit++.h
 
 	packageEntries "syslibs" \
-		$relativeLibDir/libasan.so \
-		$relativeLibDir/libasan.so.$libasanSoVersion \
-		$relativeLibDir/libasan.so.$libasanLibVersion \
 		$relativeLibDir/libatomic.so \
 		$relativeLibDir/libatomic.so.$libatomicSoVersion \
 		$relativeLibDir/libatomic.so.$libatomicLibVersion \
@@ -657,10 +699,16 @@ INSTALL()
 		$relativeLibDir/libstdc++.so \
 		$relativeLibDir/libstdc++.so.$libstdcxxSoVersion \
 		$relativeLibDir/libstdc++.so.$libstdcxxLibVersion \
-		$relativeLibDir/libsupc++.so \
-		$relativeLibDir/libubsan.so \
-		$relativeLibDir/libubsan.so.$libubsanSoVersion \
-		$relativeLibDir/libubsan.so.$libubsanLibVersion
+		$relativeLibDir/libsupc++.so
+	if $targetHasLibsanitizer; then
+		packageEntries "syslibs" \
+			$relativeLibDir/libasan.so \
+			$relativeLibDir/libasan.so.$libasanSoVersion \
+			$relativeLibDir/libasan.so.$libasanLibVersion \
+			$relativeLibDir/libubsan.so \
+			$relativeLibDir/libubsan.so.$libubsanSoVersion \
+			$relativeLibDir/libubsan.so.$libubsanLibVersion
+	fi
 	if $targetHasLibquadmath; then
 		packageEntries "syslibs" \
 			$relativeLibDir/libquadmath.so \
