@@ -1,0 +1,12 @@
+diff --git a/less.h b/less.h
+index a7acdab..f121977 100644
+--- a/less.h
++++ b/less.h
+@@ -103,6 +103,7 @@ typedef unsigned long uintmax;
+ #ifdef __HAIKU__
+ #include <FindDirectory.h>
+ #include <StorageDefs.h>
++#include <fs_info.h>
+ #endif
+ 
+ #if MSDOS_COMPILER==WIN32C || OS2
