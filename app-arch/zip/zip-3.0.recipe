@@ -37,7 +37,9 @@ BUILD_PREREQUIRES="
 
 BUILD()
 {
-	sh unix/configure \
+	# The checks of the script, and the sources with them, are C as it was
+	# before the standards, which is not what the compiler takes them for.
+	sh unix/configure "cc -std=gnu89" \
 		&& echo LFLAGS2=\"-lbe\" >> flags \
 		&& make -f unix/Makefile generic MANDIR=$manDir/man1
 }
