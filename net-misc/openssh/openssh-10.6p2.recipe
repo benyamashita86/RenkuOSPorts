@@ -103,6 +103,15 @@ BUILD()
 		--with-default-path="$defaultPath" \
 		--disable-utmpx \
 		--with-libedit
+
+	if [ $effectiveTargetArchitecture = ppc64le ]; then
+		# configure finds the compiler to take the option. It does, until
+		# there is a function with arguments, for which it cannot do it on
+		# this processor.
+		sed -i 's/ -fzero-call-used-regs=used//' Makefile \
+			openbsd-compat/Makefile
+	fi
+
 	make $jobArgs
 }
 
