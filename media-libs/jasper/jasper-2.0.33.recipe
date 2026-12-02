@@ -73,15 +73,19 @@ BUILD_PREREQUIRES="
 
 # arm64: arm64 has no Mesa yet, so build without OpenGL. That leaves
 # out jiv, the viewer.
+# ppc64le: Mesa needs llvm, llvm needs groff, groff needs netpbm and
+# netpbm needs jasper, so jasper cannot wait for Mesa either.
 openGl=ON
-if [ "$effectiveTargetArchitecture" = arm64 ]; then
+case "$effectiveTargetArchitecture" in
+arm64|ppc64le)
 	openGl=OFF
 	PROVIDES_tools="${PROVIDES_tools/cmd:jiv$secondaryArchSuffix = $portVersion}"
 	REQUIRES_tools="${REQUIRES_tools/lib:libGL$secondaryArchSuffix}"
 	REQUIRES_tools="${REQUIRES_tools/lib:libglu$secondaryArchSuffix}"
 	BUILD_REQUIRES="${BUILD_REQUIRES/devel:libGL$secondaryArchSuffix}"
 	BUILD_REQUIRES="${BUILD_REQUIRES/devel:libglu$secondaryArchSuffix}"
-fi
+	;;
+esac
 
 TEST_REQUIRES="
 	cmd:awk
