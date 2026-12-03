@@ -106,12 +106,6 @@ patchInsdir()
 
 PATCH()
 {
-	# arm64: the build system picks its rules by `uname -m` and has
-	# none for arm64 Haiku. The Haiku rules do not depend on the CPU.
-	if [ "$targetArchitecture" = arm64 ]; then
-		ln -s bepc-haiku-gcc.rul RULES/arm64-haiku-gcc.rul
-	fi
-
 	allMakefiles="$(find . -name Makefile\* -o -name \*.mk)"
 
 	patchInsdir bin $relativeBinDir $allMakefiles
@@ -144,6 +138,16 @@ PATCH()
 
 BUILD()
 {
+	# arm64, ppc64le: the build system picks its rules by `uname -m` and
+	# has none for them on Haiku. The Haiku rules do not depend on the CPU.
+	# This is done here rather than in PATCH() because a rigged source
+	# package, as used when bootstrapping, skips PATCH().
+	case "$targetArchitecture" in
+	arm64|ppc64le)
+		ln -sf bepc-haiku-gcc.rul RULES/$targetArchitecture-haiku-gcc.rul
+		;;
+	esac
+
 	# not multi-job safe
 	make GMAKE_NOWARN=true INS_BASE=$prefix INS_RBASE=$prefix LDPATH="" \
 		RUNPATH="" DEFMANBASE=$relativeDocumentationDir
