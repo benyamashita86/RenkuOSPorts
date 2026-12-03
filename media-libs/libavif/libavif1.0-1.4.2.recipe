@@ -86,10 +86,11 @@ BUILD_PREREQUIRES="
 	cmd:pkg_config$secondaryArchSuffix
 	"
 
-# arm64: rav1e is written in Rust, which does not build for arm64 Haiku yet, so
-# build without the AV1 encoder. dav1d still decodes.
+# arm64, ppc64le: rav1e is written in Rust, which does not build for them on
+# Haiku yet, so build without the AV1 encoder. dav1d still decodes.
 rav1e=SYSTEM
-if [ "$effectiveTargetArchitecture" = arm64 ]; then
+if [ "$effectiveTargetArchitecture" = arm64 ] \
+	|| [ "$effectiveTargetArchitecture" = ppc64le ]; then
 	rav1e=OFF
 	REQUIRES="${REQUIRES/lib:librav1e$secondaryArchSuffix}"
 	REQUIRES_devel="${REQUIRES_devel/devel:librav1e$secondaryArchSuffix}"
